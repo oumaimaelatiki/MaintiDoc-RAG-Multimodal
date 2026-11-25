@@ -1,0 +1,17 @@
+streamlit
+llama-index-core
+llama-index-readers-file
+llama-index-embeddings-huggingface
+llama-index-vector-stores-postgres
+sentence-transformers
+transformers
+torch
+pymupdf
+pillow
+psycopg2-binary
+pgvector
+langchain
+langchain-community
+langchain-ollama
+ollama
+python-dotenv
