@@ -1,0 +1,44 @@
+
+# Environnement virtuel
+venv/
+.venv/
+env/
+
+# Cache Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Informations confidentielles
+.env
+.env.*
+!.env.example
+
+# Modeles IA volumineux
+models/
+.cache/
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.onnx
+*.gguf
+
+# Fichiers temporaires
+*.log
+*.tmp
+
+# Donnees importees
+data/uploads/
+
+# Donnees PostgreSQL locales
+postgres_data/
+pgdata/
+
+# Configuration IDE
+.vscode/
+.idea/
+
+# Cache des outils
+.ipynb_checkpoints/
+.pytest_cache/

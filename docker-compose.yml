@@ -1,0 +1,17 @@
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: maintidoc_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: maintidoc
+      POSTGRES_PASSWORD: maintidoc123
+      POSTGRES_DB: maintidoc_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - maintidoc_pgdata:/var/lib/postgresql/data
+
+volumes:
+  maintidoc_pgdata:
