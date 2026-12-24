@@ -1,12 +1,12 @@
-from src.image_analysis import analyze_image
-
 import streamlit as st
 
 from src.agent import build_agent
 from src.upload_pdf import index_uploaded_pdf
+from src.image_analysis import analyze_image
+from src.reranker import rerank
 
 from llama_index.core import VectorStoreIndex
-from llama_index.embeddings.huggingface import HuggingFaceEmbedding
+from llama_index.embeddings.ollama import OllamaEmbedding
 from llama_index.vector_stores.postgres import PGVectorStore
 from langchain_ollama import ChatOllama
 
@@ -34,8 +34,9 @@ def load_agent():
 @st.cache_resource
 def load_index():
 
-    embed_model = HuggingFaceEmbedding(
-        model_name="BAAI/bge-small-en-v1.5"
+    embed_model = OllamaEmbedding(
+        model_name="bge-m3",
+        base_url="http://localhost:11434",
     )
 
     vector_store = PGVectorStore.from_params(
@@ -44,8 +45,8 @@ def load_index():
         port=5433,
         user="maintidoc",
         password="maintidoc123",
-        table_name="maintidoc_documents",
-        embed_dim=384,
+        table_name="maintidoc_documents_bgem3",
+        embed_dim=1024,
     )
 
     return VectorStoreIndex.from_vector_store(
@@ -58,7 +59,7 @@ def load_index():
 def load_llm():
 
     return ChatOllama(
-        model="qwen2.5:3b",
+        model="gemma3:4b",
         temperature=0,
     )
 
@@ -100,39 +101,27 @@ with st.sidebar:
 
         else:
 
-            with st.spinner(
-                "Extraction et indexation du document..."
-            ):
+            try:
 
-                try:
+                status_box = st.empty()
 
-                    stats = index_uploaded_pdf(uploaded_file)
+                stats = index_uploaded_pdf(
+                    uploaded_file,
+                    progress_callback=status_box.write,
+                )
 
-                    st.success("Document indexé avec succès !")
+                status_box.empty()
 
-                    st.metric(
-                        "Pages",
-                        stats["pages"]
-                    )
+                st.success("Document indexé avec succès !")
 
-                    st.metric(
-                        "Chunks",
-                        stats["chunks"]
-                    )
+                st.metric("Pages", stats["pages"])
+                st.metric("Chunks", stats["chunks"])
+                st.metric("Images", stats["images"])
+                st.metric("Tableaux", stats["tables"])
 
-                    st.metric(
-                        "Images",
-                        stats["images"]
-                    )
+            except Exception as e:
 
-                    st.metric(
-                        "Tableaux",
-                        stats["tables"]
-                    )
-
-                except Exception as e:
-
-                    st.error(f"Erreur : {e}")
+                st.error(f"Erreur : {e}")
 
     st.divider()
 
@@ -144,7 +133,8 @@ with st.sidebar:
     st.write("• Qwen 2.5")
     st.write("• Gemma 3")
     st.write("• CLIP")
-    st.write("• BGE Embeddings")
+    st.write("• BGE-M3 Embeddings")
+    st.write("• Reranker multilingue")
     st.write("• Ollama")
 
 
@@ -189,16 +179,17 @@ with tab_rag:
                     index = load_index()
 
                     retriever = index.as_retriever(
-                        similarity_top_k=4
+                        similarity_top_k=10
                     )
 
                     results = retriever.retrieve(question)
 
+                    # >>> RERANKING : 10 passages -> les 4 meilleurs
+                    results = rerank(question, results, top_n=4)
+
                     if not results:
 
-                        st.warning(
-                            "Aucune information trouvée."
-                        )
+                        st.warning("Aucune information trouvée.")
 
                     else:
 
@@ -208,25 +199,11 @@ with tab_rag:
 
                             metadata = result.node.metadata
 
-                            source = metadata.get(
-                                "source", "Inconnue"
-                            )
-
-                            page = metadata.get(
-                                "page", "Inconnue"
-                            )
-
-                            content_type = metadata.get(
-                                "type", "Inconnu"
-                            )
-
-                            content = result.node.get_content()
-
                             contexts.append(
-                                f"Source: {source}\n"
-                                f"Page: {page}\n"
-                                f"Type: {content_type}\n"
-                                f"Content: {content}"
+                                f"Source: {metadata.get('source', 'Inconnue')}\n"
+                                f"Page: {metadata.get('page', 'Inconnue')}\n"
+                                f"Type: {metadata.get('type', 'Inconnu')}\n"
+                                f"Content: {result.node.get_content()}"
                             )
 
                         context = "\n\n".join(contexts)
@@ -261,23 +238,13 @@ with tab_rag:
 
                         st.subheader("📚 Sources")
 
-                        for i, result in enumerate(
-                            results, start=1
-                        ):
+                        for i, result in enumerate(results, start=1):
 
                             metadata = result.node.metadata
 
-                            source = metadata.get(
-                                "source", "Inconnue"
-                            )
-
-                            page = metadata.get(
-                                "page", "Inconnue"
-                            )
-
-                            content_type = metadata.get(
-                                "type", "Inconnu"
-                            )
+                            source = metadata.get("source", "Inconnue")
+                            page = metadata.get("page", "Inconnue")
+                            content_type = metadata.get("type", "Inconnu")
 
                             with st.expander(
                                 f"Source {i} — {source} "
@@ -285,32 +252,23 @@ with tab_rag:
                                 f"| {content_type}"
                             ):
 
-                                st.write(
-                                    result.node.get_content()
-                                )
+                                st.write(result.node.get_content())
 
                                 if result.score is not None:
 
                                     st.write(
-                                        f"Score de similarité : "
+                                        f"Score du reranker : "
                                         f"{result.score:.4f}"
                                     )
 
-                                image_path = metadata.get(
-                                    "image_path"
-                                )
+                                image_path = metadata.get("image_path")
 
-                                if (
-                                    content_type == "image"
-                                    and image_path
-                                ):
+                                if content_type == "image" and image_path:
 
                                     try:
                                         st.image(image_path)
                                     except Exception:
-                                        st.caption(
-                                            "Image indisponible."
-                                        )
+                                        st.caption("Image indisponible.")
 
                 except Exception as e:
 
@@ -318,9 +276,103 @@ with tab_rag:
 
 
 # ======================================
-# 7 bis. ANALYSE DE PHOTO
+# 7. AGENT INTELLIGENT LANGCHAIN
 # ======================================
 
+with tab_agent:
+
+    st.header("🤖 Agent intelligent MaintiDoc")
+
+    st.write(
+        "L'agent sélectionne automatiquement les outils "
+        "adaptés à votre question."
+    )
+
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        st.info("📄 Recherche textuelle")
+
+    with col2:
+        st.info("📊 Recherche de tableaux")
+
+    with col3:
+        st.info("🖼️ Recherche d'images")
+
+    agent_question = st.text_input(
+        "Posez votre question à l'agent :",
+        key="agent_question",
+    )
+
+    if st.button("Interroger l'agent", key="agent_button"):
+
+        if not agent_question.strip():
+
+            st.warning("Veuillez saisir une question.")
+
+        else:
+
+            with st.spinner("L'agent analyse votre question..."):
+
+                try:
+
+                    agent = load_agent()
+
+                    result = agent.invoke(
+                        {
+                            "messages": [
+                                {
+                                    "role": "user",
+                                    "content": agent_question,
+                                }
+                            ]
+                        },
+                        config={"recursion_limit": 12},
+                    )
+
+                    st.subheader("🛠️ Outils utilisés")
+
+                    tool_used = False
+                    tool_results = []
+
+                    for message in result["messages"]:
+
+                        for call in getattr(message, "tool_calls", []):
+
+                            st.success(call["name"])
+                            tool_used = True
+
+                        if message.type == "tool":
+                            tool_results.append(message)
+
+                    st.subheader("💬 Réponse de l'agent")
+
+                    if tool_used and tool_results:
+
+                        st.markdown(result["messages"][-1].content)
+
+                    else:
+
+                        st.warning(
+                            "Aucune recherche documentaire "
+                            "confirmée. Réponse non validée."
+                        )
+
+                    with st.expander("📚 Sources et contexte récupéré"):
+
+                        for message in tool_results:
+
+                            st.markdown(message.content)
+                            st.divider()
+
+                except Exception as e:
+
+                    st.error(f"Erreur de l'agent : {e}")
+
+
+# ======================================
+# 7 bis. ANALYSE DE PHOTO
+# ======================================
 
 with tab_photo:
 
@@ -436,10 +488,10 @@ with tab_photo:
                     st.error(f"Erreur : {e}")
 
 
-
 # ======================================
 # 8. PIED DE PAGE
 # ======================================
+
 st.divider()
 
 st.caption(

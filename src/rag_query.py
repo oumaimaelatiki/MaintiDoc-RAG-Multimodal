@@ -39,11 +39,21 @@ print("MaintiDoc RAG est prêt !")
 question = input("\nPose ta question : ")
 
 # Recherche vectorielle
+retriever = index.as_retriever(
+                        similarity_top_k=10
+                    )
+
+
 results = retriever.retrieve(question)
 
-context_parts = []
+results = rerank(question, results, top_n=4)
 
-for result in results:
+
+ if not results:
+
+  context_parts = []
+
+ for result in results:
     metadata = result.node.metadata
     page = metadata.get("page", "?")
     source = metadata.get("source", "Inconnue")
