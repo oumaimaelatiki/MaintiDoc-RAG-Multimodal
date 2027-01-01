@@ -1,0 +1,31 @@
+.venv/
+.env
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+/AGENTS.md
+/docs/superpowers/
+/evaluation/rapports/
+/Feuille de route du projet IA Générative Multi Modale et Agentique.pdf
+data/qdrant/
+data/documents/*.pdf
+data/images/*
+!data/images/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+data/datasets/*
+!data/datasets/.gitkeep
+data/modeles/
+# Comptes de démonstration : empreintes des clés d'accès.
+data/securite/
+# Base de travail du service de maintenance simulé (recréée depuis parc_demo.json).
+data/maintenance/*.sqlite
+# Dossiers d'avant la réorganisation, encore présents dans les anciens clones.
+data/manuels/
+data/photos/
+data/figures/
+data/descriptions/
+
+# Adaptateurs entraînés localement (train_qwen_vl_local.py).
+outputs/

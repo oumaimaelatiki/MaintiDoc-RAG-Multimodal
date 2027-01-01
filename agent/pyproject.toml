@@ -1,0 +1,83 @@
+[project]
+name = "maintidoc"
+version = "0.1.0"
+description = "Assistant documentaire multimodal : BGE-M3, Qdrant, LangGraph et MCP"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "ipykernel>=7.4.0",
+    "langchain>=1.5.2",
+    "langchain-mcp-adapters>=0.2,<0.4",
+    "langchain-ollama>=1.1.0",
+    "langgraph>=1.0,<2",
+    "llama-index-core>=0.14,<0.15",
+    "llama-index-embeddings-ollama>=0.8,<0.9",
+    "llama-index-readers-file>=0.5,<0.6",
+    "mcp>=1.24,<2",
+    "open-clip-torch>=4,<5",
+    "pillow>=13.0.0",
+    "qdrant-client>=1.20,<1.21",
+    "pymupdf>=2.1",
+    "python-dotenv>=1.2.4",
+    "snowballstemmer>=3,<4",
+    "streamlit>=1.55,<2",
+    "fastapi>=0.168.3",
+    "uvicorn>=0.54.0",
+    "python-multipart>=0.0.34",
+    "httpx>=0.28.1",
+    "sentence-transformers[train]>=6.3.0",
+    "numpy>=2.4.6",
+    "torch>=2.15.0",
+    "torchvision>=0.29.1",
+    "bitsandbytes>=0.51 ; sys_platform != 'darwin'",
+    "peft>=0.17",
+    "aiogram>=3.15,<4",
+    "discord-py>=2.7,<3",
+]
+
+[project.scripts]
+maintidoc-index = "maintidoc.ingestion.pipeline:cli"
+maintidoc-mcp = "maintidoc.mcp.server:main"
+maintidoc-maintenance = "maintidoc.mcp.maintenance_serveur:main"
+maintidoc-api = "maintidoc.api.main:main"
+maintidoc-dataset = "maintidoc.training.cli:main"
+maintidoc-reranker = "maintidoc.training.cli:main_reranker"
+maintidoc-comptes = "maintidoc.security.comptes:main"
+maintidoc-bot = "maintidoc.bot.telegram:main"
+maintidoc-discord = "maintidoc.bot.discord_bot:main"
+maintidoc-banc = "maintidoc.evaluation.banc:main"
+
+# PyTorch avec CUDA 13.2 sous Windows et Linux (GPU NVIDIA, pilote récent) ;
+# les mêmes roues tournent aussi sur CPU. macOS garde les roues de PyPI.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu132", marker = "sys_platform == 'win32' or sys_platform == 'linux'" }]
+torchvision = [{ index = "pytorch-cu132", marker = "sys_platform == 'win32' or sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/maintidoc"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+src = ["src", "tests"]
+extend-exclude = ["*.ipynb"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
