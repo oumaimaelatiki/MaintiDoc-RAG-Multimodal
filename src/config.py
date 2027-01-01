@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+from urllib.parse import quote
 
 from dotenv import load_dotenv
 
@@ -19,6 +20,7 @@ def parametres_pg():
         "database": os.getenv("POSTGRES_DB", "maintidoc_db"),
         "host": os.getenv("POSTGRES_HOST", "localhost"),
         "port": int(os.getenv("POSTGRES_PORT", "5433")),
-        "user": os.getenv("POSTGRES_USER", "maintidoc"),
-        "password": password,
+        # LlamaIndex place ces valeurs dans une URL : @, :, / ou # doivent être encodés.
+        "user": quote(os.getenv("POSTGRES_USER", "maintidoc"), safe=""),
+        "password": quote(password, safe=""),
     }
