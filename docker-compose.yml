@@ -6,10 +6,10 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: maintidoc
-      POSTGRES_PASSWORD: maintidoc123
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?definir POSTGRES_PASSWORD dans .env}
       POSTGRES_DB: maintidoc_db
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - maintidoc_pgdata:/var/lib/postgresql/data
 

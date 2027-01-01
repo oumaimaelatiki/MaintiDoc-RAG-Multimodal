@@ -8,6 +8,7 @@ from PIL import Image
 from llama_index.core import Document, VectorStoreIndex, StorageContext
 from llama_index.embeddings.huggingface import HuggingFaceEmbedding
 from llama_index.vector_stores.postgres import PGVectorStore
+from config import parametres_pg
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 IMAGES_DIR = BASE_DIR / "data" / "images"
@@ -82,11 +83,7 @@ embed_model = HuggingFaceEmbedding(
 )
 
 vector_store = PGVectorStore.from_params(
-    database="maintidoc_db",
-    host="localhost",
-    password="maintidoc123",
-    port=5433,
-    user="maintidoc",
+    **parametres_pg(),
     table_name="maintidoc_documents",
     embed_dim=384,
     perform_setup=True,

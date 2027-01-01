@@ -7,6 +7,8 @@ from langchain_ollama import ChatOllama
 from llama_index.core import VectorStoreIndex
 from llama_index.embeddings.ollama import OllamaEmbedding
 from llama_index.vector_stores.postgres import PGVectorStore
+
+from src.config import parametres_pg
 from llama_index.core.vector_stores import (
     MetadataFilters,
     MetadataFilter,
@@ -28,11 +30,7 @@ def load_index():
     )
 
     vector_store = PGVectorStore.from_params(
-        database="maintidoc_db",
-        host="localhost",
-        port=5433,
-        user="maintidoc",
-        password="maintidoc123",
+        **parametres_pg(),
         table_name="maintidoc_documents_bgem3",
         embed_dim=1024,
     )

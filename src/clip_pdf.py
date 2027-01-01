@@ -7,11 +7,17 @@ from PIL import Image
 from sentence_transformers import SentenceTransformer
 
 from llama_index.core.schema import TextNode
-from llama_index.core.vector_stores import VectorStoreQuery
+from llama_index.core.vector_stores import (
+    MetadataFilter,
+    MetadataFilters,
+    VectorStoreQuery,
+)
 from llama_index.vector_stores.postgres import PGVectorStore
 
+from src.config import parametres_pg
+
 MIN_SIZE = 150
-IMAGES_DIR = Path("data/images")
+IMAGES_DIR = Path(__file__).resolve().parent.parent / "data" / "images"
 TABLE = "maintidoc_images_clip"
 
 
@@ -30,11 +36,7 @@ def _txt_model():
 @lru_cache(maxsize=1)
 def _store():
     return PGVectorStore.from_params(
-        database="maintidoc_db",
-        host="localhost",
-        port=5433,
-        user="maintidoc",
-        password="maintidoc123",
+        **parametres_pg(),
         table_name=TABLE,
         embed_dim=512,
     )
@@ -46,6 +48,34 @@ def _pad_square(img):
     canvas = Image.new("RGB", (side, side), (255, 255, 255))
     canvas.paste(img, ((side - img.width) // 2, (side - img.height) // 2))
     return canvas
+
+
+TYPES_IMAGES = {
+    "schema": "un schéma technique avec des légendes",
+    "logo": "un logo de marque",
+    "photo": "une photographie",
+}
+
+
+def est_schema(image_path):
+    """Vrai si CLIP juge l'image plus proche d'un schéma que d'un logo ou d'une photo."""
+    with Image.open(image_path) as img:
+        image = _img_model().encode(
+            _pad_square(img.convert("RGB")), normalize_embeddings=True
+        )
+    textes = _txt_model().encode(
+        list(TYPES_IMAGES.values()), normalize_embeddings=True
+    )
+    return list(TYPES_IMAGES)[int((textes @ image).argmax())] == "schema"
+
+
+def supprimer_source(store, source):
+    """Supprime les vecteurs déjà enregistrés pour ce PDF."""
+    store.delete_nodes(
+        filters=MetadataFilters(
+            filters=[MetadataFilter(key="source", value=source)]
+        )
+    )
 
 
 def index_pdf_images(pdf_path, source_name=None):
@@ -77,6 +107,7 @@ def index_pdf_images(pdf_path, source_name=None):
             items.append((page_number, pil, path))
 
     if not items:
+        supprimer_source(_store(), source)
         return 0
 
     embeddings = _img_model().encode(
@@ -99,6 +130,7 @@ def index_pdf_images(pdf_path, source_name=None):
             )
         )
 
+    supprimer_source(_store(), source)
     _store().add(nodes)
     return len(nodes)
 

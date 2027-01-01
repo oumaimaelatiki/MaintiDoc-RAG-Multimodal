@@ -9,6 +9,8 @@ from src.clip_pdf import search_images_clip
 from llama_index.core import VectorStoreIndex
 from llama_index.embeddings.ollama import OllamaEmbedding
 from llama_index.vector_stores.postgres import PGVectorStore
+
+from src.config import parametres_pg
 from langchain_ollama import ChatOllama
 
 
@@ -70,11 +72,7 @@ def load_index():
     )
 
     vector_store = PGVectorStore.from_params(
-        database="maintidoc_db",
-        host="localhost",
-        port=5433,
-        user="maintidoc",
-        password="maintidoc123",
+        **parametres_pg(),
         table_name="maintidoc_documents_bgem3",
         embed_dim=1024,
     )
@@ -146,7 +144,8 @@ with st.sidebar:
 
                 st.metric("Pages", stats["pages"])
                 st.metric("Chunks", stats["chunks"])
-                st.metric("Images", stats["images"])
+                st.metric("Images (CLIP)", stats["images"])
+                st.metric("Schémas décrits", stats["descriptions"])
                 st.metric("Tableaux", stats["tables"])
 
             except Exception as e:

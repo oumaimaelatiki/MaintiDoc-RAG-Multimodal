@@ -10,6 +10,7 @@ from llama_index.core import (
 from llama_index.core.node_parser import SentenceSplitter
 from llama_index.embeddings.huggingface import HuggingFaceEmbedding
 from llama_index.vector_stores.postgres import PGVectorStore
+from config import parametres_pg
 
 # Chemins
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -79,11 +80,7 @@ embed_model = HuggingFaceEmbedding(
 
 # 4. Connexion à PGVector
 vector_store = PGVectorStore.from_params(
-    database="maintidoc_db",
-    host="localhost",
-    password="maintidoc123",
-    port=5433,
-    user="maintidoc",
+    **parametres_pg(),
     table_name="maintidoc_documents",
     embed_dim=384,
     perform_setup=True,

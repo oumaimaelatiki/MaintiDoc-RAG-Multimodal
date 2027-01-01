@@ -5,17 +5,17 @@ import pymupdf as fitz
 from PIL import Image
 
 
+from src.clip_pdf import est_schema, index_pdf_images, supprimer_source
 from src.image_caption import generate_caption
 
 
-from llama_index.core import (
-    Document,
-    VectorStoreIndex,
-    StorageContext,
-)
+from llama_index.core import Document
 from llama_index.core.node_parser import SentenceSplitter
+from llama_index.core.schema import MetadataMode
 from llama_index.embeddings.ollama import OllamaEmbedding
 from llama_index.vector_stores.postgres import PGVectorStore
+
+from src.config import parametres_pg
 
 
 
@@ -29,7 +29,7 @@ UPLOAD_DIR = BASE_DIR / "data" / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
-MAX_IMAGES = 0         # temporaire : pas de description d'images
+MAX_IMAGES = 5         # schémas décrits par Gemma 3 au maximum, par PDF
 MIN_IMAGE_SIZE = 150   # ignorer les images plus petites (logos, icônes)
 MAX_SIDE = 512         # réduire les images avant description
 
@@ -129,7 +129,9 @@ def index_uploaded_pdf(uploaded_file, progress_callback=None):
 
 
                 table_text = "\n".join(
-                    " | ".join(str(cell or "") for cell in row)
+                    " | ".join(
+                        " ".join(str(cell or "").split()) for cell in row
+                    )
                     for row in rows
                 )
 
@@ -190,6 +192,11 @@ def index_uploaded_pdf(uploaded_file, progress_callback=None):
                 if not _prepare_small_image(
                     image_data["image"], small_path
                 ):
+                    continue
+
+
+                # Décrire seulement les schémas : ni logos, ni photos
+                if not est_schema(small_path):
                     continue
 
 
@@ -256,30 +263,28 @@ def index_uploaded_pdf(uploaded_file, progress_callback=None):
 
     # 7. CONNEXION POSTGRESQL + PGVECTOR
     vector_store = PGVectorStore.from_params(
-        database="maintidoc_db",
-        host="localhost",
-        port=5433,
-        user="maintidoc",
-        password="maintidoc123",
+        **parametres_pg(),
         table_name="maintidoc_documents_bgem3",
         embed_dim=1024,
 )
 
-    storage_context = StorageContext.from_defaults(
-        vector_store=vector_store
-    )
-
-
     # 8. INDEXATION DES DOCUMENTS
-    log("Calcul des embeddings et enregistrement dans PGVector...")
+    log("Calcul des embeddings...")
 
-
-    VectorStoreIndex(
-        nodes,
-        storage_context=storage_context,
-        embed_model=embed_model,
-        show_progress=True,
+    embeddings = embed_model.get_text_embedding_batch(
+        [node.get_content(metadata_mode=MetadataMode.EMBED) for node in nodes]
     )
+    for node, embedding in zip(nodes, embeddings):
+        node.embedding = embedding
+
+    # Les anciens chunks du même PDF sont remplacés : pas de doublons.
+    log("Enregistrement dans PGVector...")
+    supprimer_source(vector_store, filename)
+    vector_store.add(nodes)
+
+    # Images du PDF : recherche texte -> image avec CLIP
+    log("Indexation des images avec CLIP...")
+    clip_count = index_pdf_images(pdf_path, filename)
 
 
     log("Indexation terminée.")
@@ -290,6 +295,7 @@ def index_uploaded_pdf(uploaded_file, progress_callback=None):
         "filename": filename,
         "pages": page_count,
         "chunks": len(nodes),
-        "images": image_count,
+        "images": clip_count,
+        "descriptions": image_count,
         "tables": table_count,
     }
