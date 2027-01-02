@@ -50,6 +50,22 @@ def _prepare_small_image(image_bytes, out_path):
 
 
 
+def texte_tableau(page, table):
+    """Texte d'un tableau, une ligne par rangée, cellules séparées par " | ".
+
+    Chaque cellule est relue dans la page à partir de ses coordonnées :
+    table.extract() colle les mots et déplace les points ("4.8" devenait "48 .").
+    """
+    return "\n".join(
+        " | ".join(
+            " ".join(page.get_text("text", clip=cell).split()) if cell else ""
+            for cell in row.cells
+        )
+        for row in table.rows
+    )
+
+
+
 # ======================================
 # FONCTION D'INDEXATION DU PDF
 # ======================================
@@ -125,15 +141,7 @@ def index_uploaded_pdf(uploaded_file, progress_callback=None):
             ):
 
 
-                rows = table.extract()
-
-
-                table_text = "\n".join(
-                    " | ".join(
-                        " ".join(str(cell or "").split()) for cell in row
-                    )
-                    for row in rows
-                )
+                table_text = texte_tableau(page, table)
 
 
                 if table_text.strip():

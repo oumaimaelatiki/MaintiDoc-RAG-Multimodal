@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import math
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Literal
@@ -182,6 +183,11 @@ async def verifier_services(client: httpx.AsyncClient) -> dict[str, bool]:
         "qdrant": f"{QDRANT_URL}/readyz",
         "mcp": MCP_URL,
     }
+    # Avec le pont PGVector, Qdrant n'est pas utilisé : on vérifie le service de recherche.
+    recherche = os.getenv("MAINTIDOC_RECHERCHE", "")
+    if recherche.startswith(("http://", "https://")):
+        del adresses["qdrant"]
+        adresses["recherche"] = recherche
 
     async def joignable(url):
         try:

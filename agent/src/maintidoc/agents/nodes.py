@@ -1,7 +1,11 @@
 """Nœuds du graphe : orchestrateur, agent garantie local et agent documentaire MCP."""
 
+import uuid
+
 from langchain.agents import create_agent
+from langchain.agents.middleware import AgentMiddleware, ModelResponse
 from langchain.tools import tool
+from langchain_core.messages import AIMessage, ToolMessage
 
 from maintidoc.agents.garantie import consulter_garantie
 from maintidoc.agents.maintenance import equipements_cites
@@ -14,6 +18,26 @@ COMPTE_REQUIS = (
     "La recherche documentaire exige un compte : posez la question depuis "
     "l'application, ou avec --compte dans la ligne de commande."
 )
+
+
+class AppelObligatoire(AgentMiddleware):
+    """Impose l'appel de l'outil : un petit modèle local peut ignorer la consigne.
+
+    Sans cela, il répond de mémoire, sans source. Sa réponse est alors remplacée par
+    un appel de l'outil, qui ne prend aucun argument.
+    """
+
+    def __init__(self, outil: str):
+        super().__init__()
+        self.outil = outil
+
+    async def awrap_model_call(self, request, handler):
+        reponse = await handler(request)
+        deja_appele = any(isinstance(m, ToolMessage) for m in request.messages)
+        if deja_appele or any(getattr(m, "tool_calls", None) for m in reponse.result):
+            return reponse
+        appel = {"name": self.outil, "args": {}, "id": uuid.uuid4().hex}
+        return ModelResponse(result=[AIMessage(content="", tool_calls=[appel])])
 
 
 def creer_agent_garantie():
@@ -51,6 +75,7 @@ async def creer_agent_documentaire(
     return create_agent(
         model=modele(),
         tools=[rag_multimodal],
+        middleware=[AppelObligatoire("rag_multimodal")],
         system_prompt=(
             "Tu es l'agent documentaire du SAV. Appelle obligatoirement rag_multimodal. "
             "L'outil reçoit déjà la question originale et la référence photo si elle existe. "

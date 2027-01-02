@@ -2,6 +2,8 @@ import asyncio
 from types import SimpleNamespace
 
 import pytest
+from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+from langchain_core.messages import AIMessage
 
 from maintidoc.agents import nodes
 from maintidoc.mcp import client
@@ -47,6 +49,29 @@ def test_photo_transmise_sans_etre_inventee(monkeypatch, secret, photo):
     entete = configurations[0]["documentation"]["headers"]["Authorization"]
     charge = jetons.verifier(entete.removeprefix("Bearer "), "identite")
     assert charge["utilisateur"] == "tech.casa"
+
+
+def test_outil_appele_meme_si_le_modele_repond_de_memoire(monkeypatch):
+    class ModeleSansOutil(GenericFakeChatModel):
+        def bind_tools(self, tools, **kwargs):
+            return self
+
+    class OutilDistant:
+        async def ainvoke(self, params):
+            return "Réponse sourcée"
+
+    async def outil_distant(nom, identifiant):
+        return OutilDistant()
+
+    monkeypatch.setattr(client, "outil_distant", outil_distant)
+    monkeypatch.setattr(
+        nodes,
+        "modele",
+        lambda: ModeleSansOutil(messages=iter([AIMessage(content="De mémoire")])),
+    )
+    etat = {"question": "Q", "utilisateur": {"identifiant": "tech.casa"}}
+    resultat = asyncio.run(nodes.agent_documentaire(etat))
+    assert resultat == {"reponse": "Réponse sourcée"}
 
 
 def test_agent_documentaire_exige_un_compte(monkeypatch):

@@ -106,7 +106,8 @@ def test_echec_du_parcours_renvoie_503_avec_la_cause(api):
     assert reponse.json()["detail"] == "Serveur indisponible"
 
 
-def test_health_signale_chaque_service():
+def test_health_signale_chaque_service(monkeypatch):
+    monkeypatch.delenv("MAINTIDOC_RECHERCHE", raising=False)
     qdrant = httpx.URL(config.QDRANT_URL)
 
     def repondre(requete):
@@ -120,6 +121,17 @@ def test_health_signale_chaque_service():
             return await api_main.verifier_services(client)
 
     assert asyncio.run(verifier()) == {"ollama": True, "qdrant": False, "mcp": True}
+
+
+def test_health_verifie_la_recherche_externe_a_la_place_de_qdrant(monkeypatch):
+    monkeypatch.setenv("MAINTIDOC_RECHERCHE", "http://127.0.0.1:24003/recherche")
+
+    async def verifier():
+        transport = httpx.MockTransport(lambda requete: httpx.Response(405))
+        async with httpx.AsyncClient(transport=transport) as client:
+            return await api_main.verifier_services(client)
+
+    assert asyncio.run(verifier()) == {"ollama": True, "mcp": True, "recherche": True}
 
 
 @pytest.mark.parametrize(

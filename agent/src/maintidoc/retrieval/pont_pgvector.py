@@ -25,8 +25,9 @@ MAX_PASSAGES = 8
 
 class ReponseStructuree(BaseModel):
     reponse: str = Field(description="Réponse fondée uniquement sur les extraits")
+    # Sans valeur par défaut : le schéma JSON oblige le modèle à remplir ce champ.
     citations: list[int] = Field(
-        default_factory=list, description="Numéros des extraits utilisés"
+        description="Numéros des extraits utilisés ; liste vide si aucun ne répond"
     )
     incertitude: str | None = Field(default=None, description="Ce qui reste incertain")
     clarification: str | None = Field(
